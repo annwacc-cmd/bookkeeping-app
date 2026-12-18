@@ -1083,7 +1083,10 @@ color: #111111 !important;
 
   <div class="space-y-4">
     <div class="flex justify-between items-center px-1">
-      <span class="font-bold text-gray-700 text-sm">我的帳戶列表</span>
+      <span class="font-bold text-gray-700 text-sm flex-1">我的帳戶列表</span>
+<button @click="openDeferredModal()" class="text-xs bg-theme-green/10 text-theme-green-dark px-3 py-1.5 rounded-lg flex items-center gap-1 font-medium hover:bg-theme-green/20 transition-all mr-2 whitespace-nowrap">
+  <i data-lucide="plus" class="w-3.5 h-3.5"></i> 未認列收支
+</button>
       <button @click="openAddAccountModal" class="text-xs bg-theme-green/10 text-theme-green-dark px-3 py-1.5 rounded-lg flex items-center gap-1 font-medium hover:bg-theme-green/20 transition-all">
         <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增帳戶
       </button>
@@ -1107,8 +1110,39 @@ color: #111111 !important;
             <button @click.stop="deleteAccount(acc.id)" class="text-gray-300 hover:text-red-500 text-xs"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
           </div>
         </div>
+   <!-- 未認列收入帳戶：規則摘要、存入款項、明細（放在原本「展開明細」區塊的正上方） -->
+        <div v-if="expandedAccountDetails[acc.id] && acc.type === 'deferred'" class="bg-theme-bg rounded-2xl border border-gray-100 p-3 space-y-3">
+          <p class="text-[11px] text-gray-500 leading-relaxed">{{ deferredSummary(acc) }}</p>
 
-        <div v-if="expandedAccountDetails[acc.id]" class="bg-theme-bg rounded-2xl border border-gray-100 p-3 space-y-2">
+          <!-- 增加未認列金額 -->
+          <div class="bg-white rounded-xl p-2.5 space-y-2">
+            <p class="text-[10px] text-gray-400">存入未認列款項</p>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" min="0" v-model.number="depositForm.amount" placeholder="金額" class="w-full bg-theme-bg border border-gray-200 rounded-lg p-2 text-xs outline-none focus:border-theme-green">
+              <input type="date" v-model="depositForm.date" class="w-full bg-theme-bg border border-gray-200 rounded-lg p-2 text-xs outline-none focus:border-theme-green">
+            </div>
+            <div class="flex gap-2">
+              <input type="text" v-model="depositForm.note" placeholder="備註（選填）" class="flex-1 min-w-0 bg-theme-bg border border-gray-200 rounded-lg p-2 text-xs outline-none focus:border-theme-green">
+              <button @click="addDeposit(acc)" class="shrink-0 px-4 py-2 bg-theme-green hover:bg-theme-green-dark transition-colors text-white text-xs font-medium rounded-lg">存入</button>
+            </div>
+          </div>
+
+          <div v-if="deferredLedger(acc).length" class="space-y-2 max-h-64 overflow-y-auto">
+            <div v-for="tx in deferredLedger(acc)" :key="(tx.isIn ? 'in-' : 'out-') + tx.id" class="flex justify-between items-center text-xs bg-white rounded-xl px-3 py-2">
+              <div class="min-w-0">
+                <p class="text-gray-700 font-medium truncate">{{ tx.title }}</p>
+                <p class="text-[10px] text-gray-400">{{ tx.date }} · {{ tx.isIn ? '存入' : '已認列為收入' }}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0 ml-2">
+                <span class="font-semibold" :class="tx.isIn ? 'text-emerald-600' : 'text-gray-700'">{{ tx.isIn ? '+' : '-' }}${{ formatNumber(tx.amount) }}</span>
+                <button v-if="tx.isIn" @click="deleteDeposit(acc, tx.id)" class="text-gray-300 hover:text-red-500">✕</button>
+              </div>
+            </div>
+          </div>
+          <div v-else class="text-center text-[11px] text-gray-400 py-3 italic">尚無款項。用上方「存入」新增，或記一筆「收入」並選此帳戶。</div>
+        </div>
+
+        <div v-else-if="expandedAccountDetails[acc.id]" class="bg-theme-bg rounded-2xl border border-gray-100 p-3 space-y-2">
           <div v-if="getAccountTransactions(acc.name).length" class="space-y-2 max-h-64 overflow-y-auto">
             <div v-for="tx in getAccountTransactions(acc.name)" :key="tx.id" class="flex justify-between items-center text-xs bg-white rounded-xl px-3 py-2">
               <div class="flex items-center gap-2 min-w-0">
@@ -1125,6 +1159,101 @@ color: #111111 !important;
         </div>
       </template>
       <div v-if="!assetAccounts.length" class="text-center text-xs text-gray-400 py-6 italic">暫無資產帳戶，請點擊上方新增。</div>
+    </div>
+  </div>
+  <!-- 新增／編輯 未認列收支 彈窗（貼在 isAccountModalOpen 那個彈窗的正上方） -->
+  <div v-if="isDeferredModalOpen" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-xl max-h-[85vh] overflow-y-auto no-scrollbar" :class="{'border-2 border-[#111111]': isDoodleMode}">
+      <div class="flex justify-between items-center">
+        <h3 class="text-sm font-bold text-gray-700">{{ editingDeferredId ? '編輯未認列收支' : '新增未認列收支' }}</h3>
+        <button @click="isDeferredModalOpen = false" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div>
+        <label class="text-[10px] text-gray-400 block mb-1">帳戶名稱</label>
+        <input type="text" v-model="deferredForm.name" placeholder="例如：預收租金、年終待認列" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] text-gray-400 block mb-1">帳戶類型</label>
+          <div class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs text-gray-400">未認列收入</div>
+        </div>
+        <div v-if="!editingDeferredId">
+          <label class="text-[10px] text-gray-400 block mb-1">初始金額</label>
+          <input type="number" min="0" v-model.number="deferredForm.initial" placeholder="0" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+        </div>
+        <div v-else>
+          <label class="text-[10px] text-gray-400 block mb-1">目前未認列餘額</label>
+          <div class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs text-gray-500">${{ formatNumber(deferredForm.balance) }}</div>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-[10px] text-gray-400 block mb-1">項目名稱（認列成收入時顯示，空白＝帳戶名稱）</label>
+        <input type="text" v-model="deferredForm.title" placeholder="如：每月租金收入、年度專案款" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+      </div>
+
+      <!-- 起迄月份 -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] text-gray-400 block mb-1">起始月份</label>
+          <input type="month" v-model="deferredForm.startMonth" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+        </div>
+        <div>
+          <label class="text-[10px] text-gray-400 block mb-1">結束月份（留空＝無期限）</label>
+          <input type="month" v-model="deferredForm.endMonth" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+        </div>
+      </div>
+
+      <!-- 執行月份 -->
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label class="text-[10px] text-gray-400">執行月份（可複選）</label>
+          <div class="flex gap-3">
+            <button type="button" @click="setDeferredMonths('all')" class="text-[10px] text-theme-green-dark underline">全選</button>
+            <button type="button" @click="setDeferredMonths('none')" class="text-[10px] text-gray-400 underline">清除</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-6 gap-1.5">
+          <button v-for="m in 12" :key="m" type="button" @click="toggleDeferredMonth(m)"
+            class="py-1.5 text-[11px] rounded-lg border transition-all"
+            :class="deferredForm.months.includes(m) ? 'bg-theme-green text-white border-theme-green font-bold' : 'bg-gray-50 text-gray-400 border-gray-200'">
+            {{ m }}月
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] text-gray-400 block mb-1">每次認列金額（0＝全部餘額）</label>
+          <input type="number" min="0" v-model.number="deferredForm.amount" placeholder="0" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+        </div>
+        <div>
+          <label class="text-[10px] text-gray-400 block mb-1">每月幾號自動認列</label>
+          <input type="number" min="1" max="31" v-model.number="deferredForm.day" placeholder="1-31" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] text-gray-400 block mb-1">分類</label>
+          <select v-model="deferredForm.category" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs text-gray-700 outline-none">
+            <option v-for="cat in incomeCategories" :key="cat" :value="cat">{{ cat }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[10px] text-gray-400 block mb-1">對應資產帳戶</label>
+          <select v-model="deferredForm.target" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs text-gray-700 outline-none">
+            <option v-for="a in normalAccounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button @click="isDeferredModalOpen = false" class="flex-1 py-2.5 bg-gray-100 text-gray-500 hover:bg-gray-200 text-xs font-medium rounded-xl">取消</button>
+        <button @click="saveDeferred" class="flex-1 py-2.5 bg-theme-green text-white hover:bg-theme-green-dark text-xs font-medium rounded-xl">儲存設定</button>
+      </div>
     </div>
   </div>
 
@@ -2317,6 +2446,7 @@ const recurringForm = ref({
         .sort((a, b) => new Date(b.date) - new Date(a.date));
     };
 const accountCurrentBalance = (acc) => {
+if (acc.type === 'deferred') return deferredBalance(acc);
   const initial = acc.initialBalance !== undefined ? acc.initialBalance : 0;
   return initial + expenses.value
     .filter(e => e.payMethod === acc.name)
@@ -2358,6 +2488,7 @@ const totalLiabilitiesAmount = computed(() => {
 
     // 新增：開啟編輯視窗
     const openEditAccountModal = (acc) => {
+if (acc.type === 'deferred') { openDeferredModal(acc); return; }
   editingAccountId.value = acc.id;
   newAccount.value = {
     name: acc.name,
@@ -3715,6 +3846,7 @@ const deletePayMethod = () => {};
        loadProjectContext().then(()=>{
   checkAndGenerateRecurringItems(); // 🔥 自動觸發本月定期收支檢查
 checkAndGenerateAutoInvestments(); // 🔥 加入這行：啟動檢查定期定額
+startDeferred();
   lucide.createIcons();
   if(wCity.value[0])fetchWeather(0);
   if(wCity.value[1])fetchWeather(1);
@@ -4284,8 +4416,261 @@ const saveInvestFlow = () => {
       };
       return map[cat] || '🏷️';
     };
+// ▼▼▼ 這是 JavaScript：貼在 <script> 裡面，緊貼在 `return {` 的正上方（不是 HTML 區）▼▼▼
+    // ══════════ 未認列收入帳戶（預收款）══════════
+    // 資料都存在 assetAccounts 裡（帳戶類型 type:'deferred'），認列規則也放在帳戶物件上
+    let deferredReady = false; // 雲端資料讀完之前不處理，避免用舊的本機資料覆蓋雲端
 
+    function ymdLocal(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function sumAmt(list) {
+      return list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    }
+    // 這個帳戶「流出」的錢：已認列成收入的，加上直接用此帳戶記的支出
+    function deferredOutList(acc) {
+      return expenses.value.filter(e => e.deferredFrom === acc.id || (e.payMethod === acc.name && e.type !== 'income'));
+    }
+    // 未認列餘額 = 初始金額 + 存入合計 − 流出合計
+    function deferredBalance(acc) {
+      return (Number(acc.initialBalance) || 0) + sumAmt(acc.deposits || []) - sumAmt(deferredOutList(acc));
+    }
+
+    const normalAccounts = computed(() => assetAccounts.value.filter(a => a.type !== 'deferred'));
+
+    // ── 畫面狀態 ──
+    const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const isDeferredModalOpen = ref(false);
+    const editingDeferredId = ref(null);
+    const deferredForm = ref({ months: [] });
+    const depositForm = ref({ amount: null, date: ymdLocal(new Date()), note: '' });
+
+    // ① 把「收入＋選了未認列帳戶」的紀錄收進該帳戶，讓它不會算進收入統計
+    const collectDeposits = () => {
+      if (!deferredReady) return;
+      const today = ymdLocal(new Date());
+      let moved = 0, converted = false, changed = false;
+      assetAccounts.value.filter(a => a.type === 'deferred').forEach(acc => {
+        if (!Array.isArray(acc.deposits)) { acc.deposits = []; changed = true; }
+        // 用一般「新增帳戶」建立時填的初始金額，視為今天存入的一筆
+        if (Number(acc.initialBalance) > 0) {
+          acc.deposits.push({ id: Date.now() + Math.random(), date: today, title: '期初未認列金額', amount: Number(acc.initialBalance) });
+          acc.initialBalance = 0;
+          converted = true; changed = true;
+        }
+        const hit = expenses.value.filter(e => e.type === 'income' && !e.deferredFrom && e.payMethod === acc.name);
+        if (hit.length) {
+          hit.forEach(e => acc.deposits.push({
+            id: e.id,
+            date: /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : today,
+            title: e.title || e.category || '收入',
+            amount: Number(e.amount) || 0
+          }));
+          expenses.value = expenses.value.filter(e => !hit.includes(e));
+          moved += hit.length;
+          changed = true;
+        }
+        const bal = deferredBalance(acc);
+        if (acc.balance !== bal) { acc.balance = bal; changed = true; }
+      });
+      if (changed) saveToStorage();
+      if (moved) showToast('已存入未認列收支，到認列日才會計入收入');
+      if (moved || converted) recognizeDeferred();
+    };
+
+    // ② 到了認列日（符合起訖月份與執行月份），把未認列金額轉成「收入」存進對應資產帳戶
+    //    錯過的月份會一併補上；未認列金額減少、資產帳戶增加
+    const recognizeDeferred = () => {
+      if (!deferredReady) return;
+      const today = ymdLocal(new Date());
+      let count = 0;
+      assetAccounts.value.filter(a => a.type === 'deferred').forEach(acc => {
+        const target = assetAccounts.value.find(a => a.id === acc.deferTarget && a.type !== 'deferred');
+        const dueDay = Math.floor(Number(acc.deferDay));
+        if (!target || !(dueDay >= 1) || !acc.deposits || !acc.deposits.length) return;
+        const months = Array.isArray(acc.deferMonths) && acc.deferMonths.length ? acc.deferMonths : ALL_MONTHS;
+
+        const first = acc.deposits.map(d => d.date).sort()[0];
+        let y = Number(first.slice(0, 4)), m = Number(first.slice(5, 7));
+        for (let i = 0; i < 1200; i++) {
+          const ym = y + '-' + String(m).padStart(2, '0');
+          const day = Math.min(dueDay, new Date(y, m, 0).getDate()); // 31 號遇到小月 → 當月最後一天
+          const date = ym + '-' + String(day).padStart(2, '0');
+          if (date > today) break;
+          const active = months.includes(m)
+            && !(acc.deferStart && ym < acc.deferStart)
+            && !(acc.deferEnd && ym > acc.deferEnd);
+          if (active && (!acc.lastYM || ym > acc.lastYM)) {
+            // 只認列「認列日(含)以前」存入的款項
+            const available = Math.round((sumAmt(acc.deposits.filter(d => d.date <= date)) - sumAmt(deferredOutList(acc))) * 100) / 100;
+            const amount = Math.min(Number(acc.deferAmount) || available, available); // 金額 0 或空白 = 全部
+            if (amount > 0) {
+              expenses.value.unshift({
+                id: Date.now() + Math.random(),
+                title: '[認列] ' + (acc.deferTitle || acc.name),
+                amount: amount,
+                date: date,
+                category: acc.deferCategory || incomeCategories.value[0] || '其他收入',
+                payMethod: target.name,
+                type: 'income',
+                photo: '',
+                deferredFrom: acc.id
+              });
+              updateAccountBalance(target.name, amount, 'income', false);
+              acc.lastYM = ym;
+              count++;
+            }
+          }
+          if (++m > 12) { m = 1; y++; }
+        }
+        acc.balance = deferredBalance(acc);
+      });
+      if (count) { saveToStorage(); showToast('已將 ' + count + ' 筆未認列款項轉為收入'); }
+    };
+
+    // ③ 啟動時執行（放在 onMounted 裡呼叫）；之後有新的收入／帳戶異動也會自動整理
+    const startDeferred = () => {
+      deferredReady = true;
+      collectDeposits();
+      recognizeDeferred();
+    };
+    watch([expenses, assetAccounts], collectDeposits, { deep: true });
+
+    // ④ 「+ 未認列收支」彈窗
+    const openDeferredModal = (acc = null) => {
+      const ym = ymdLocal(new Date()).slice(0, 7);
+      const firstTarget = normalAccounts.value[0];
+      if (acc && acc.id !== undefined) {
+        editingDeferredId.value = acc.id;
+        deferredForm.value = {
+          name: acc.name, initial: 0, balance: deferredBalance(acc),
+          title: acc.deferTitle || '',
+          startMonth: acc.deferStart || '', endMonth: acc.deferEnd || '',
+          months: Array.isArray(acc.deferMonths) && acc.deferMonths.length ? [...acc.deferMonths] : [...ALL_MONTHS],
+          amount: Number(acc.deferAmount) || 0,
+          day: acc.deferDay || 1,
+          category: acc.deferCategory || incomeCategories.value[0] || '',
+          target: acc.deferTarget || (firstTarget ? firstTarget.id : null)
+        };
+      } else {
+        editingDeferredId.value = null;
+        deferredForm.value = {
+          name: '', initial: null, balance: 0, title: '',
+          startMonth: ym, endMonth: '', months: [...ALL_MONTHS],
+          amount: null, day: 1,
+          category: incomeCategories.value[0] || '',
+          target: firstTarget ? firstTarget.id : null
+        };
+      }
+      isDeferredModalOpen.value = true;
+      nextTick(() => lucide.createIcons());
+    };
+
+    const toggleDeferredMonth = (m) => {
+      const cur = deferredForm.value.months || [];
+      deferredForm.value.months = cur.includes(m) ? cur.filter(x => x !== m) : [...cur, m].sort((a, b) => a - b);
+    };
+    const setDeferredMonths = (mode) => {
+      deferredForm.value.months = mode === 'all' ? [...ALL_MONTHS] : [];
+    };
+
+    const saveDeferred = () => {
+      const f = deferredForm.value;
+      const name = String(f.name || '').trim();
+      const day = Math.floor(Number(f.day));
+      if (!name) { showToast('請填寫帳戶名稱'); return; }
+      if (!f.target) { showToast('請選擇對應資產帳戶'); return; }
+      if (!(day >= 1 && day <= 31)) { showToast('請填寫 1–31 的認列日'); return; }
+      if (f.startMonth && f.endMonth && f.endMonth < f.startMonth) { showToast('結束月份不可早於起始月份'); return; }
+      if (!f.months || !f.months.length) { showToast('請至少選擇一個執行月份'); return; }
+
+      const rule = {
+        deferTitle: f.title || '',
+        deferStart: f.startMonth || '',
+        deferEnd: f.endMonth || '',
+        deferMonths: [...f.months].sort((a, b) => a - b),
+        deferAmount: Number(f.amount) || 0,
+        deferDay: day,
+        deferCategory: f.category || '',
+        deferTarget: f.target
+      };
+
+      if (editingDeferredId.value) {
+        const acc = assetAccounts.value.find(a => a.id === editingDeferredId.value);
+        if (!acc) return;
+        Object.assign(acc, { name }, rule);
+        showToast('已更新未認列收支設定');
+      } else {
+        const initial = Number(f.initial) || 0;
+        const acc = { id: Date.now(), name, type: 'deferred', initialBalance: 0, balance: initial, deposits: [], ...rule };
+        if (initial > 0) {
+          // 初始金額視為「起始月份（最早為本月）1 號」就已存入，這樣起始月份當月就能認列
+          const thisMonth = ymdLocal(new Date()).slice(0, 7);
+          const from = (f.startMonth && f.startMonth > thisMonth ? f.startMonth : thisMonth) + '-01';
+          acc.deposits.push({ id: Date.now() + Math.random(), date: from, title: '期初未認列金額', amount: initial });
+        }
+        assetAccounts.value.push(acc);
+        showToast('已新增未認列收支帳戶');
+      }
+      isDeferredModalOpen.value = false;
+      saveToStorage();
+      recognizeDeferred();
+      nextTick(() => lucide.createIcons());
+    };
+
+    // ⑤ 之後再增加未認列金額：在帳戶展開區按「存入」
+    const addDeposit = (acc) => {
+      const f = depositForm.value;
+      const amount = Number(f.amount);
+      if (!(amount > 0)) { showToast('請輸入存入金額'); return; }
+      if (!Array.isArray(acc.deposits)) acc.deposits = [];
+      acc.deposits.push({
+        id: Date.now() + Math.random(),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? f.date : ymdLocal(new Date()),
+        title: String(f.note || '').trim() || '存入款項',
+        amount: amount
+      });
+      acc.balance = deferredBalance(acc);
+      depositForm.value = { amount: null, date: ymdLocal(new Date()), note: '' };
+      saveToStorage();
+      showToast('已存入 $' + amount.toLocaleString());
+      recognizeDeferred();
+    };
+
+    const deleteDeposit = (acc, id) => {
+      const d = (acc.deposits || []).find(x => x.id === id);
+      if (!d) return;
+      const rest = acc.deposits.filter(x => x.id !== id);
+      if (deferredBalance({ ...acc, deposits: rest }) < 0) {
+        showToast('這筆款項已被認列為收入，請先刪除對應的收入紀錄'); return;
+      }
+      if (!confirm('刪除這筆存入的 $' + d.amount + '？')) return;
+      acc.deposits = rest;
+      acc.balance = deferredBalance(acc);
+      saveToStorage();
+      showToast('已刪除存入款項');
+    };
+
+    // 帳戶明細：存入（＋）與已認列（－）
+    const deferredLedger = (acc) => [
+      ...(acc.deposits || []).map(d => ({ id: d.id, date: d.date || '', title: d.title, amount: d.amount, isIn: true })),
+      ...deferredOutList(acc).map(e => ({ id: e.id, date: e.date || '', title: e.title, amount: e.amount, isIn: false }))
+    ].sort((a, b) => b.date.localeCompare(a.date));
+
+    // 帳戶展開區頂端的一行規則摘要
+    const deferredSummary = (acc) => {
+      const t = assetAccounts.value.find(a => a.id === acc.deferTarget);
+      if (!t || !acc.deferDay) return '尚未設定認列規則，請按帳戶列右側的 ✎ 設定';
+      const ms = Array.isArray(acc.deferMonths) ? acc.deferMonths : [];
+      const when = (!ms.length || ms.length === 12) ? '每月' : '每年 ' + ms.join('、') + ' 月';
+      const amt = Number(acc.deferAmount) > 0 ? '$' + Number(acc.deferAmount).toLocaleString() : '全部餘額';
+      const period = (acc.deferStart || acc.deferEnd) ? '（' + (acc.deferStart || '不限') + ' ～ ' + (acc.deferEnd || '無期限') + '）' : '';
+      return when + ' ' + acc.deferDay + ' 號認列 ' + amt + ' → ' + t.name + period;
+    };
+    // ══════════ 未認列收入帳戶 結束 ══════════
     return {
+saveDeferred, deferredLedger, deleteDeposit, normalAccounts,
+openDeferredModal, isDeferredModalOpen, editingDeferredId, deferredForm, toggleDeferredMonth, setDeferredMonths, depositForm, addDeposit, deferredSummary,
 editingRecurringId,recurringItems, isRecurringModalOpen, recurringForm,
 openAddRecurringModal, saveRecurringItem, deleteRecurringItem, executeRecurringItemNow, checkAndGenerateRecurringItems,
 toggleRecurringMonth, setRecurringMonths, recurringMonthsText, recurringPeriodText, recurringStatus,

@@ -908,9 +908,59 @@ color: #111111 !important;
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-7 space-y-2" :class="['doodle-tilt-right']">
           <h3 class="text-xs tracking-wider text-gray-400 mb-2 uppercase" :class="{'text-[#111111] font-bold': isDoodleMode}">區間花費波動</h3>
-          <div class="bg-white p-5 rounded-2xl border border-gray-200 h-40 flex items-end justify-between px-8 pt-6 transition-colors duration-300 shadow-sm" 
+         <div v-if="analyticsPeriod==='month'" class="bg-white p-5 rounded-2xl border border-gray-200 h-40 flex items-end justify-between px-8 pt-6 transition-colors duration-300 shadow-sm" 
             :class="['doodle-card', isDoodleMode ? '!bg-[#4a463f]' : '']">
             <div v-for="(h,i) in trendHeights" :key="i" class="w-4 rounded-t transition-all duration-300" :class="[i%3===2?'bg-theme-green':'bg-gray-200', isDoodleMode ? 'border border-[#111111] bg-[#fff176]' : '']" :style="{height:h}"></div>
+          </div>
+ <!-- 年度分析：每月收支圖（v-else 必須緊接在上面那個「月」圖表區塊的後面） -->
+          <div v-else class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3" :class="['doodle-card']">
+            <!-- 圖例 -->
+            <div class="flex items-center justify-between text-[10px] text-gray-400">
+              <div class="flex items-center gap-3">
+                <span class="flex items-center gap-1">
+                  <span class="w-2.5 h-2.5 rounded-sm" :class="isDoodleMode ? 'bg-[#fff176] border border-[#111111]' : 'bg-theme-green'"></span>收入
+                </span>
+                <span class="flex items-center gap-1">
+                  <span class="w-2.5 h-2.5 rounded-sm" :class="isDoodleMode ? 'bg-[#4a463f] border border-[#111111]' : 'bg-orange-300'"></span>支出
+                </span>
+              </div>
+              <span>點月份可看單月</span>
+            </div>
+
+            <!-- 摘要：全年合計，或點選的單月 -->
+            <div>
+              <p class="text-[10px] text-gray-400 mb-1">{{ flowSummary.label }}</p>
+              <div class="grid grid-cols-3 gap-2 text-center bg-theme-bg rounded-xl py-2">
+                <div>
+                  <p class="text-[10px] text-gray-400">收入</p>
+                  <p class="text-xs font-bold text-emerald-600">${{ formatNumber(flowSummary.income) }}</p>
+                </div>
+                <div>
+                  <p class="text-[10px] text-gray-400">支出</p>
+                  <p class="text-xs font-bold text-gray-700">${{ formatNumber(flowSummary.expense) }}</p>
+                </div>
+                <div>
+                  <p class="text-[10px] text-gray-400">結餘</p>
+                  <p class="text-xs font-bold" :class="flowSummary.net >= 0 ? 'text-emerald-600' : 'text-red-500'">{{ flowSummary.net >= 0 ? '+' : '-' }}${{ formatNumber(Math.abs(flowSummary.net)) }}</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 每月長條：左＝收入、右＝支出 -->
+            <div class="flex items-end justify-between gap-1">
+              <button v-for="r in monthlyFlow" :key="r.m" type="button"
+                @click="flowSelectedMonth = (flowSelectedMonth === r.m ? 0 : r.m)"
+                :title="r.m + '月　收入 $' + formatNumber(r.income) + '　支出 $' + formatNumber(r.expense)"
+                class="flex-1 flex flex-col items-center gap-1 rounded-lg py-1 transition-colors"
+                :class="flowSelectedMonth === r.m ? 'bg-theme-bg' : ''">
+                <div class="h-24 flex items-end justify-center gap-px">
+                  <div class="w-2 rounded-t transition-all duration-300" :class="isDoodleMode ? 'bg-[#fff176] border border-[#111111]' : 'bg-theme-green'" :style="{ height: r.incomeH + 'px' }"></div>
+                  <div class="w-2 rounded-t transition-all duration-300" :class="isDoodleMode ? 'bg-[#4a463f] border border-[#111111]' : 'bg-orange-300'" :style="{ height: r.expenseH + 'px' }"></div>
+                </div>
+                <span class="text-[9px] leading-none" :class="flowSelectedMonth === r.m ? 'font-bold text-theme-green-dark' : 'text-gray-400'">{{ r.m }}</span>
+              </button>
+            </div>
+            <div v-if="!flowHasData" class="text-center text-[10px] text-gray-400 italic">這一年還沒有收支資料</div>
           </div>
         </div>
 
@@ -1143,16 +1193,19 @@ color: #111111 !important;
         </div>
 
         <div v-else-if="expandedAccountDetails[acc.id]" class="bg-theme-bg rounded-2xl border border-gray-100 p-3 space-y-2">
-          <div v-if="getAccountTransactions(acc.name).length" class="space-y-2 max-h-64 overflow-y-auto">
-            <div v-for="tx in getAccountTransactions(acc.name)" :key="tx.id" class="flex justify-between items-center text-xs bg-white rounded-xl px-3 py-2">
+          <div v-if="accountLedger(acc).length" class="space-y-2 max-h-64 overflow-y-auto">
+            <div v-for="tx in accountLedger(acc)" :key="tx.id" class="flex justify-between items-center text-xs bg-white rounded-xl px-3 py-2">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="shrink-0">{{ catEmoji(tx.category) }}</span>
+                <span class="shrink-0">{{ tx.isTransfer ? '🔁' : catEmoji(tx.category) }}</span>
                 <div class="min-w-0">
                   <p class="text-gray-700 font-medium truncate">{{ tx.title || tx.category }}</p>
                   <p class="text-[10px] text-gray-400">{{ tx.date }} · {{ tx.category }}</p>
                 </div>
               </div>
-              <span class="font-semibold shrink-0 ml-2" :class="tx.type === 'income' ? 'text-emerald-600' : 'text-gray-700'">{{ tx.type === 'income' ? '+' : '-' }}${{ formatNumber(tx.amount) }}</span>
+              <div class="flex items-center gap-2 shrink-0 ml-2">
+                <span class="font-semibold" :class="tx.type === 'income' ? 'text-emerald-600' : 'text-gray-700'">{{ tx.type === 'income' ? '+' : '-' }}${{ formatNumber(tx.amount) }}</span>
+                <button v-if="tx.isTransfer" @click="deleteTransfer(tx.tid)" class="text-gray-300 hover:text-red-500">✕</button>
+              </div>
             </div>
           </div>
           <div v-else class="text-center text-[11px] text-gray-400 py-3 italic">此帳戶暫無交易明細</div>
@@ -2129,14 +2182,14 @@ color: #111111 !important;
         <div>
           <label class="text-[10px] text-gray-400 block mb-1">轉出帳戶</label>
           <select v-model="transferFromAccount" class="w-full bg-white border border-gray-200 rounded-xl p-2.5 text-xs text-gray-700 focus:outline-none">
-            <option v-for="acc in assetAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} (${{ formatNumber(acc.balance) }})</option>
+            <option v-for="acc in normalAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} (${{ formatNumber(accountCurrentBalance(acc)) }})</option>
           </select>
         </div>
         <div class="text-center text-gray-400"><i data-lucide="arrow-down" class="w-4 h-4 mx-auto"></i></div>
         <div>
           <label class="text-[10px] text-gray-400 block mb-1">轉入帳戶</label>
           <select v-model="transferToAccount" class="w-full bg-white border border-gray-200 rounded-xl p-2.5 text-xs text-gray-700 focus:outline-none">
-            <option v-for="acc in assetAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} (${{ formatNumber(acc.balance) }})</option>
+            <option v-for="acc in normalAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} (${{ formatNumber(accountCurrentBalance(acc)) }})</option>
           </select>
         </div>
       </div>
@@ -2448,7 +2501,7 @@ const recurringForm = ref({
 const accountCurrentBalance = (acc) => {
 if (acc.type === 'deferred') return deferredBalance(acc);
   const initial = acc.initialBalance !== undefined ? acc.initialBalance : 0;
-  return initial + expenses.value
+  return initial + transferSum(acc) + expenses.value
     .filter(e => e.payMethod === acc.name)
     .reduce((sum, e) => {
       if (e.type === 'income') return sum + Number(e.amount || 0);
@@ -3451,6 +3504,36 @@ const currentMonthIncome = computed(() => {
     const filteredTopExpenses=computed(()=>[...filteredExpenses.value].filter(e=>e.type!=='income'&&e.type!=='investment'&&e.type!=='invest_income'&&e.type!=='invest_expense').sort((a,b)=>b.amount-a.amount).slice(0,10));
     
     const trendHeights=computed(()=>analyticsPeriod.value==='month'?['20%','40%','85%','30%','15%','70%','25%']:['70%','50%','85%','40%','95%','20%','10%']);
+ // ── 年度分析：每月收支圖（顯示在「區間花費波動」）──
+    // 算法與上方 filteredGrandTotal 一致：收入 = type 'income'；支出 = 排除理財類（investment / invest_income / invest_expense）
+    const flowSelectedMonth = ref(0); // 0 = 顯示全年合計；1~12 = 使用者點選的月份
+    const monthlyFlow = computed(() => {
+      const y = String(analyticsSelectedYear.value);
+      const rows = Array.from({ length: 12 }, (_, i) => ({ m: i + 1, income: 0, expense: 0 }));
+      expenses.value.forEach(e => {
+        if (typeof e.date !== 'string' || e.date.slice(0, 4) !== y) return;
+        const m = parseInt(e.date.slice(5, 7), 10);
+        if (!(m >= 1 && m <= 12)) return;
+        const amt = Number(e.amount) || 0;
+        if (e.type === 'income') rows[m - 1].income += amt;
+        else if (e.type !== 'investment' && e.type !== 'invest_income' && e.type !== 'invest_expense') rows[m - 1].expense += amt;
+      });
+      const max = Math.max(1, ...rows.map(r => Math.max(r.income, r.expense)));
+      const px = (v) => v > 0 ? Math.max(3, Math.round(v / max * 96)) : 0; // 最高的長條 96px
+      return rows.map(r => ({ ...r, net: r.income - r.expense, incomeH: px(r.income), expenseH: px(r.expense) }));
+    });
+    // 圖上方的摘要：沒點月份 = 全年合計；點了某月 = 該月
+    const flowSummary = computed(() => {
+      const rows = monthlyFlow.value;
+      const pick = flowSelectedMonth.value ? [rows[flowSelectedMonth.value - 1]] : rows;
+      const income = pick.reduce((s, r) => s + r.income, 0);
+      const expense = pick.reduce((s, r) => s + r.expense, 0);
+      return {
+        label: flowSelectedMonth.value ? flowSelectedMonth.value + '月' : analyticsSelectedYear.value + '年度',
+        income: income, expense: expense, net: income - expense
+      };
+    });
+    const flowHasData = computed(() => monthlyFlow.value.some(r => r.income || r.expense));
     
     const currentTabTitle=computed(()=>({home:'日常留白',records:'時序明細',scanner:'智慧感知',analytics:'理財脈絡',settings:'基底格局', assets: '資產管理', investments: '投資理財'})[currentTab.value]);
     
@@ -4386,8 +4469,8 @@ const saveInvestFlow = () => {
         const toAcc = assetAccounts.value.find(a => a.id === transferToAccount.value);
 
         if (fromAcc && toAcc) {
-          fromAcc.balance -= amountVal;
-          toAcc.balance += amountVal;
+          if (fromAcc.type === 'deferred' || toAcc.type === 'deferred') { showToast('未認列收入帳戶不能轉帳（請用帳戶裡的「存入」）'); return; }
+recordTransfer(fromAcc, toAcc, amountVal);
           showToast(`已從 ${fromAcc.name} 轉帳 $${amountVal} 至 ${toAcc.name}`);
           saveToStorage();
         }
@@ -4668,6 +4751,60 @@ const saveInvestFlow = () => {
       return when + ' ' + acc.deferDay + ' 號認列 ' + amt + ' → ' + t.name + period;
     };
     // ══════════ 未認列收入帳戶 結束 ══════════
+// ══════════ 轉帳：讓資產頁面餘額跟著更新 ══════════
+    // 原本轉帳只改了帳戶的 balance 欄位，但資產頁面的餘額是用「初始金額 + 收支紀錄」算出來的，
+    // 轉帳不會產生任何紀錄，所以畫面不會變。現在每筆轉帳都存成「轉帳紀錄」，放在轉出、轉入兩個帳戶的 transfers 裡，
+    // accountCurrentBalance 會把它加進餘額。轉帳不是收入也不是支出，不會影響任何統計。
+
+    function transferSum(acc) {
+      return (acc.transfers || []).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    }
+
+    // 記一筆轉帳（由 submitExpenseViaNumpad 的轉帳分支呼叫）：日期、備註取自記帳視窗
+    function recordTransfer(fromAcc, toAcc, amount) {
+      const d = new Date();
+      const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const e = newExpense.value || {};
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : today;
+      const note = String(e.title || '').trim();
+      const tid = Date.now() + Math.random();
+      [[fromAcc, -amount, toAcc], [toAcc, amount, fromAcc]].forEach(([acc, signed, peer]) => {
+        if (!Array.isArray(acc.transfers)) acc.transfers = [];
+        acc.transfers.push({ id: tid, date: date, amount: signed, peerId: peer.id, peer: peer.name, note: note });
+        acc.balance = (Number(acc.balance) || 0) + signed;
+      });
+    }
+
+    // 帳戶明細：一般收支 + 轉帳紀錄（日期新到舊）
+    const accountLedger = (acc) => {
+      const rows = getAccountTransactions(acc.name).slice();
+      (acc.transfers || []).forEach(t => {
+        const peer = assetAccounts.value.find(a => a.id === t.peerId);
+        const peerName = peer ? peer.name : (t.peer || '已刪除帳戶');
+        rows.push({
+          id: 'tr-' + t.id, tid: t.id, isTransfer: true,
+          title: (t.amount > 0 ? '轉帳自 ' : '轉帳至 ') + peerName + (t.note ? '（' + t.note + '）' : ''),
+          category: '轉帳', date: t.date, amount: Math.abs(Number(t.amount) || 0),
+          type: t.amount > 0 ? 'income' : 'expense'
+        });
+      });
+      return rows.sort((a, b) => new Date(b.date) - new Date(a.date));
+    };
+
+    // 刪除一筆轉帳：轉出、轉入兩邊的帳戶一起還原
+    const deleteTransfer = (tid) => {
+      if (!confirm('刪除這筆轉帳？轉出與轉入兩邊的餘額都會還原。')) return;
+      assetAccounts.value.forEach(a => {
+        if (!Array.isArray(a.transfers)) return;
+        const t = a.transfers.find(x => x.id === tid);
+        if (!t) return;
+        a.transfers = a.transfers.filter(x => x.id !== tid);
+        a.balance = (Number(a.balance) || 0) - (Number(t.amount) || 0);
+      });
+      saveToStorage();
+      showToast('已刪除轉帳紀錄');
+    };
+    // ══════════ 轉帳 結束 ══════════
     return {
 saveDeferred, deferredLedger, deleteDeposit, normalAccounts,
 openDeferredModal, isDeferredModalOpen, editingDeferredId, deferredForm, toggleDeferredMonth, setDeferredMonths, depositForm, addDeposit, deferredSummary,
@@ -4681,7 +4818,7 @@ applyQuickItemToModal,
       totalAssetsAmount, totalLiabilitiesAmount, totalNetAssets,
       isAccountModalOpen, newAccount, openAddAccountModal, saveNewAccount, deleteAccount,
       editingAccountId, openEditAccountModal,      
-expandedAccountDetails, toggleAccountDetail, getAccountTransactions, accountCurrentBalance,
+expandedAccountDetails, toggleAccountDetail, getAccountTransactions, accountCurrentBalance,accountLedger, deleteTransfer,
       monthlyTotalBudget, monthlyBudgetRemaining, monthlyBudgetUsagePercent,
       remainingDaysInMonth, dailyAverageRemaining, catEmoji,
       donutChartData, donutGradient,
@@ -4695,7 +4832,7 @@ expandedAccountDetails, toggleAccountDetail, getAccountTransactions, accountCurr
       toast,scannedResult,
       todayTotal,categoriesWithBudget,
       payMethodsWithData,
-      periodLabel,filteredExpenses,filteredGrandTotal,filteredTopExpenses,trendHeights,
+      periodLabel,filteredExpenses,filteredGrandTotal,filteredTopExpenses,trendHeights,monthlyFlow, flowSelectedMonth, flowSummary, flowHasData,
       switchTab,textClass,formatNumber,toggleCategoryCollapse,
       openAddModal,openEditModal,closeAddModal,submitExpense,deleteExpense,
       openQuickItemModal,closeQuickItemModal,saveQuickItem,deleteQuickItem,applyQuickItem,

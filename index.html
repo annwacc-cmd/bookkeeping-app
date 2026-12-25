@@ -1347,31 +1347,24 @@ color: #111111 !important;
 
 <!-- INVESTMENTS (投資理財) -->
 <div v-if="currentTab==='investments'" class="space-y-4 pb-24 md:pb-6">
-  <!-- 頂部：投資總市值卡片 -->
+  <!-- 頂部：投入/持有總成本卡片 -->
   <div class="bg-[#f8f6f2] rounded-[32px] p-6 shadow-sm border border-[#edebe4] relative" :class="['doodle-card']">
     <div class="flex justify-between items-center mb-6">
       <div class="flex items-center gap-2 text-gray-700 font-bold text-[13px]">
         <button @click="openAddInvestmentModal" class="w-6 h-6 rounded-full bg-theme-green text-white flex items-center justify-center hover:bg-theme-green-dark transition-colors shadow-sm" title="新增投資標的" :class="{'border-2 border-[#111111]': isDoodleMode}">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
         </button>
-        投資總市值
+        投入/持有總成本
       </div>
       <div class="flex items-center gap-2">
         <div class="bg-white/70 px-4 py-1.5 rounded-full text-sm font-bold text-gray-700 tracking-wider border border-[#e8e4dc] shadow-sm" :class="{'border-[#111111] bg-white': isDoodleMode}">
           NT$ {{ formatNumber(totalInvestmentMarketValue) }}
         </div>
-        <button @click="refreshAllStockPrices" class="w-8 h-8 rounded-full bg-white/70 flex items-center justify-center text-gray-500 border border-[#e8e4dc] shadow-sm hover:bg-gray-50" title="重新整理" :class="{'border-[#111111] bg-white': isDoodleMode}">
-          <i data-lucide="refresh-cw" class="w-4 h-4 text-gray-500" :class="{'text-[#111111]': isDoodleMode}"></i>
-        </button>
       </div>
     </div>
 
     <div class="flex justify-between items-start mb-8">
       <div class="space-y-1.5">
-        <button @click="refreshAllStockPrices" class="bg-white px-3 py-1.5 rounded-full text-[11px] text-gray-700 font-bold flex items-center gap-1.5 border border-[#e8e4dc] shadow-sm mb-3 hover:bg-gray-50 transition-colors" :class="['doodle-btn', '!bg-white !text-gray-700']">
-          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 一鍵更新股價
-        </button>
-        <p class="text-[10px] text-gray-400 font-medium" :class="{'text-[#333333] font-bold': isDoodleMode}">市場狀態：即時連動計算中</p>
         <p class="text-[10px] text-gray-400 font-medium" :class="{'text-[#333333] font-bold': isDoodleMode}">總持有檔數：{{ userStocks.length }} 檔</p>
 <p v-if="autoInvestStockCount > 0" class="text-[10px] text-gray-400 font-medium" :class="{'text-[#333333] font-bold': isDoodleMode}">定期定額：{{ autoInvestStockCount }} 檔，每月合計 NT$ {{ formatNumber(autoInvestMonthlyTotal) }}</p>
       </div>
@@ -1405,9 +1398,8 @@ color: #111111 !important;
      <!-- 右側頁籤 -->
 <div class="flex items-center gap-0.5 text-[11px] font-bold text-gray-400 bg-white px-1.5 py-1.5 rounded-full border border-[#e8e4dc] shadow-sm" :class="{'border-[#111111]': isDoodleMode}">
   <button @click="invMarket = 'all'" :class="invMarket === 'all' ? (isDoodleMode ? 'bg-[#fff176] text-[#111111] border border-[#111111]' : 'bg-[#baad9c] text-white') : ''" class="px-2.5 py-1 rounded-full transition-colors">全部</button>
+  <button @click="invMarket = 'stock'" :class="invMarket === 'stock' ? (isDoodleMode ? 'bg-[#fff176] text-[#111111] border border-[#111111]' : 'bg-[#baad9c] text-white') : ''" class="px-2.5 py-1 rounded-full transition-colors">股票</button>
   <button @click="invMarket = 'fund'" :class="invMarket === 'fund' ? (isDoodleMode ? 'bg-[#fff176] text-[#111111] border border-[#111111]' : 'bg-[#baad9c] text-white') : ''" class="px-2.5 py-1 rounded-full transition-colors">基金</button>
-  <button @click="invMarket = 'tw'" :class="invMarket === 'tw' ? (isDoodleMode ? 'bg-[#fff176] text-[#111111] border border-[#111111]' : 'bg-[#baad9c] text-white') : ''" class="px-2.5 py-1 rounded-full transition-colors">台股</button>
-  <button @click="invMarket = 'us'" :class="invMarket === 'us' ? (isDoodleMode ? 'bg-[#fff176] text-[#111111] border border-[#111111]' : 'bg-[#baad9c] text-white') : ''" class="px-2.5 py-1 rounded-full transition-colors">美股</button>
 </div>
     </div>
     <p class="text-[10px] text-gray-400 mb-5 font-medium" :class="{'text-[#333333] font-bold': isDoodleMode}">點擊項目可進行編輯或刪除管理</p>
@@ -1426,23 +1418,22 @@ color: #111111 !important;
     </div>
 
     <!-- 列表標題 -->
-        <div v-if="invViewMode==='overview'" class="grid grid-cols-[1fr_0.8fr_1fr_1.2fr] gap-1 text-[10px] text-gray-500 font-bold mb-3 border-b border-[#e8e4dc] pb-2" :class="{'border-[#111111] text-[#111111]': isDoodleMode}">
-  <div class="text-left pl-1">代號 / 名稱</div>
-  <div class="text-center">持有股數</div>
-  <div class="text-center">投入資金</div>
-  <div class="text-right pr-1">市值 / 操作</div>
+        <div v-if="invViewMode==='overview'" class="grid grid-cols-[1.6fr_1fr_1.1fr] gap-1 text-[10px] text-gray-500 font-bold mb-3 border-b border-[#e8e4dc] pb-2" :class="{'border-[#111111] text-[#111111]': isDoodleMode}">
+  <div class="text-left pl-1">名稱</div>
+  <div class="text-center">投入/持有成本</div>
+  <div class="text-right pr-1">操作</div>
 </div>
 
     <!-- 動態渲染投資列表項目 -->
        <div v-if="invViewMode==='overview'" class="space-y-2">
-      <div v-for="stock in filteredUserStocks" :key="stock.id" class="grid grid-cols-[1fr_0.8fr_1fr_1.2fr] gap-1 text-[11px] items-center border-b border-[#e8e4dc]/60 pb-3 pt-2 last:border-0" :class="{'border-[#111111]/30': isDoodleMode}">
-       <!-- 左側代號與名稱 -->
-<div class="text-left pl-1">
+      <div v-for="stock in filteredUserStocks" :key="stock.id" class="grid grid-cols-[1.6fr_1fr_1.1fr] gap-1 text-[11px] items-center border-b border-[#e8e4dc]/60 pb-3 pt-2 last:border-0" :class="{'border-[#111111]/30': isDoodleMode}">
+       <!-- 左側名稱 -->
+<div class="text-left pl-1 min-w-0">
   <p class="font-bold text-gray-700 flex items-center gap-1" :class="{'text-[#111111]': isDoodleMode}">
-    {{ stock.symbol }}
-    <span v-if="stock.autoInvest && stock.autoInvest.enabled" class="text-[9px] bg-theme-green text-white px-1 py-0.5 rounded-sm">定期</span>
+    <span class="truncate">{{ stock.name }}</span>
+    <span v-if="stock.autoInvest && stock.autoInvest.enabled" class="text-[9px] bg-theme-green text-white px-1 py-0.5 rounded-sm shrink-0">定期</span>
   </p>
-  <p class="text-[9px] text-gray-400 truncate">{{ stock.name }} <span v-if="stock.type === 'fund'">(基金)</span></p>
+  <p class="text-[9px] text-gray-400">{{ stock.type === 'fund' ? '基金' : '股票' }}</p>
     <p v-if="getLinkedGoal(stock)" class="text-[9px] text-theme-green-dark flex items-center gap-0.5 mt-0.5 truncate">
     {{ getLinkedGoal(stock).icon }} {{ getLinkedGoal(stock).name }}
   </p>
@@ -1452,17 +1443,12 @@ color: #111111 !important;
     <button v-else @click="executeAutoInvestNow(stock)" class="text-theme-green underline hover:text-theme-green-dark">立即扣款</button>
   </p>
 </div>
-<!-- 持有單位 -->
-<div class="text-center text-gray-600 font-medium">
-  {{ Number(stock.shares).toLocaleString(undefined, {maximumFractionDigits: 2}) }} 單位
-</div>
-<!-- 投入資金 -->
-<div class="text-center text-gray-600 font-medium">
+<!-- 投入/持有成本 -->
+<div class="text-center text-gray-700 font-bold">
   NT$ {{ formatNumber(Math.round(stock.cost || 0)) }}
 </div>
-                <div class="text-right flex flex-col items-end pr-1">
-          <span class="font-bold text-gray-700 text-[11px]">${{ formatNumber(stock.marketValue) }}</span>
-          <div class="flex items-center gap-1.5 mt-0.5">
+        <div class="text-right flex flex-col items-end pr-1">
+          <div class="flex items-center gap-1.5">
             <button @click="openSellModal(stock)" class="text-[9px] bg-[#b94a48] text-white px-1.5 py-0.5 rounded hover:opacity-80">賣出</button>
             <button @click="openEditInvestmentModal(stock)" class="text-gray-400 hover:text-theme-green" title="編輯"><i data-lucide="edit-3" class="w-3 h-3"></i></button>
             <button @click="deleteInvestmentStock(stock.id)" class="text-gray-400 hover:text-red-500" title="刪除"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
@@ -1473,11 +1459,10 @@ color: #111111 !important;
         尚無投資標的，點擊上方按鈕新增您的第一檔股票或基金。
       </div>
 <!-- 合計列 -->
-<div v-if="filteredUserStocks.length > 0" class="grid grid-cols-[1fr_0.8fr_1fr_1.2fr] gap-1 text-[11px] items-center border-t-2 border-[#e8e4dc] pt-2.5 mt-1 font-bold" :class="{'border-[#111111]': isDoodleMode}">
+<div v-if="filteredUserStocks.length > 0" class="grid grid-cols-[1.6fr_1fr_1.1fr] gap-1 text-[11px] items-center border-t-2 border-[#e8e4dc] pt-2.5 mt-1 font-bold" :class="{'border-[#111111]': isDoodleMode}">
   <div class="text-left pl-1 text-gray-700">合計</div>
-  <div class="text-center text-gray-400">—</div>
-  <div class="text-center text-[#b94a48]">NT$ {{ formatNumber(Math.round(filteredUserStocks.reduce((s,t)=>s+(t.cost||0),0))) }}</div>
-  <div class="text-right pr-1 text-gray-700">NT$ {{ formatNumber(Math.round(filteredUserStocks.reduce((s,t)=>s+t.marketValue,0))) }}</div>
+  <div class="text-center text-gray-700">NT$ {{ formatNumber(Math.round(filteredUserStocks.reduce((s,t)=>s+(t.cost||0),0))) }}</div>
+  <div></div>
 </div>
     </div>
 
@@ -1513,16 +1498,15 @@ color: #111111 !important;
         <!-- 損益紀錄（已實現） -->
     <div v-if="invViewMode==='pl'" class="space-y-2">
       <div class="grid grid-cols-[1fr_1fr_1fr_1.2fr] gap-1 text-[10px] text-gray-500 font-bold mb-3 border-b border-[#e8e4dc] pb-2" :class="{'border-[#111111] text-[#111111]': isDoodleMode}">
-        <div class="text-left pl-1">代號 / 名稱</div>
-        <div class="text-center">成本</div>
-        <div class="text-center">賣出收入</div>
+        <div class="text-left pl-1">名稱</div>
+        <div class="text-center">買進成本</div>
+        <div class="text-center">賣出價格</div>
         <div class="text-right pr-1">已實現損益</div>
       </div>
       <div v-for="record in rankedInvestmentPL" :key="record.id" class="grid grid-cols-[1fr_1fr_1fr_1.2fr] gap-1 text-[11px] items-center border-b border-[#e8e4dc]/60 pb-3 pt-2 last:border-0" :class="{'border-[#111111]/30': isDoodleMode}">
         <div class="text-left pl-1">
-          <p class="font-bold text-gray-700">{{ record.symbol }}</p>
-          <p class="text-[9px] text-gray-400 truncate">{{ record.name }}</p>
-          <p class="text-[9px] text-gray-400">{{ record.sellDate }} · {{ record.sellShares }}股@{{ record.sellPrice }}</p>
+          <p class="font-bold text-gray-700 truncate">{{ record.name }}</p>
+          <p class="text-[9px] text-gray-400">{{ record.sellDate }}</p>
         </div>
         <div class="text-center text-gray-600">${{ formatNumber(record.cost) }}</div>
         <div class="text-center text-gray-600">${{ formatNumber(record.saleProceeds) }}</div>
@@ -1557,28 +1541,14 @@ color: #111111 !important;
         <!-- 標的標題列 -->
         <div class="flex justify-between items-start">
           <div>
-            <p class="font-bold text-gray-700 text-[13px]">{{ stock.symbol }} <span class="text-[10px] text-gray-400 font-normal">{{ stock.name }}</span></p>
-            <p class="text-[10px] text-gray-400 mt-0.5">
-              現價 ${{ stock.currentPrice }} · 均價 ${{ stock.avgPrice }} · 持有 {{ Number(stock.shares).toLocaleString(undefined, {maximumFractionDigits:2}) }} 股
-            </p>
+            <p class="font-bold text-gray-700 text-[13px]">{{ stock.name }} <span class="text-[10px] text-gray-400 font-normal">{{ stock.type === 'fund' ? '基金' : '股票' }}</span></p>
+            <p class="text-[10px] text-gray-400 mt-0.5">投入/持有成本 NT$ {{ formatNumber(Math.round(stock.cost || 0)) }}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <button @click="openSellModal(stock)" class="text-[10px] bg-[#b94a48] text-white px-2 py-1 rounded-md hover:opacity-80">賣出</button>
             <button @click="openEditInvestmentModal(stock)" class="text-gray-400 hover:text-theme-green"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
             <button @click="deleteInvestmentStock(stock.id)" class="text-gray-400 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
           </div>
-        </div>
-
-        <!-- 目標價格 -->
-        <div class="flex items-center gap-2 border-t border-[#f0ede8] pt-2">
-          <label class="text-[10px] text-gray-400 w-14 shrink-0">🎯 目標價</label>
-          <input type="number" :value="stock.targetPrice || null"
-            @change="updateStockField(stock.id, 'targetPrice', $event.target.value ? Number($event.target.value) : null)"
-            placeholder="未設定" class="flex-1 bg-[#f8f6f2] border border-[#e8e4dc] rounded-lg px-2 py-1 text-xs outline-none focus:border-theme-green">
-          <span v-if="stock.targetPrice && stock.currentPrice >= stock.targetPrice"
-            class="text-[9px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full font-bold shrink-0">✓ 達標</span>
-          <span v-else-if="stock.targetPrice"
-            class="text-[9px] text-gray-400 shrink-0">差 ${{ formatNumber(Math.round(stock.targetPrice - stock.currentPrice)) }}</span>
         </div>
 
         <!-- 定期定額狀態 -->
@@ -1677,7 +1647,7 @@ color: #111111 !important;
               <span class="text-[12px] font-bold text-gray-700">NT$ {{ formatNumber(goalEffectiveAmount(goal)) }}</span>
               <div class="flex gap-2 mt-0.5 flex-wrap">
                 <span v-if="goal.currentAmount > 0" class="text-[9px] text-gray-400">💰 現金 NT${{ formatNumber(goal.currentAmount) }}</span>
-                <span v-if="linkedStockValue(goal) > 0" class="text-[9px] text-theme-green-dark font-medium">📈 投資市值 NT${{ formatNumber(Math.round(linkedStockValue(goal))) }}</span>
+                <span v-if="linkedStockValue(goal) > 0" class="text-[9px] text-theme-green-dark font-medium">📈 投資成本 NT${{ formatNumber(Math.round(linkedStockValue(goal))) }}</span>
               </div>
             </div>
             <span class="text-[13px] font-bold shrink-0 ml-2" :class="goalProgressPercent(goal) >= 100 ? 'text-emerald-500' : 'text-gray-700'">
@@ -1706,7 +1676,7 @@ color: #111111 !important;
         <div v-if="linkedStocksForGoal(goal).length > 0" class="bg-[#f4f6f3] rounded-xl p-2.5 mb-2 space-y-1">
           <p class="text-[9px] text-gray-500 font-bold mb-1.5">關聯投資標的</p>
           <div v-for="s in linkedStocksForGoal(goal)" :key="s.id" class="flex justify-between text-[10px]">
-            <span class="text-gray-600">{{ s.symbol }} {{ s.name }}</span>
+            <span class="text-gray-600">{{ s.name }}</span>
             <span class="font-bold text-theme-green-dark">NT$ {{ formatNumber(Math.round(s.cost || 0)) }}</span>
           </div>
         </div>
@@ -1737,7 +1707,7 @@ color: #111111 !important;
 <!-- 新增/編輯投資標的互動彈窗 -->
 <div v-if="isInvestmentModalOpen" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
  <div class="bg-white rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-xl max-h-[85vh] overflow-y-auto no-scrollbar" :class="{'border-2 border-[#111111]': isDoodleMode}">
-  <h3 class="text-sm font-bold text-gray-700">{{ editingInvestmentId ? '編輯投資標的' : '新增投資標的' }}</h3>
+  <h3 class="text-sm font-bold text-gray-700">{{ investmentForm.isEdit ? '編輯投資標的' : '新增投資標的' }}</h3>
   
   <!-- 標的類型選擇 -->
   <div class="flex gap-2">
@@ -1746,37 +1716,13 @@ color: #111111 !important;
   </div>
 
   <div>
-    <label class="text-[10px] text-gray-400 block mb-1">標的代號</label>
-    <input type="text" v-model="investmentForm.symbol" placeholder="例如：2330 或 0050" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
-  </div>
-  <div>
     <label class="text-[10px] text-gray-400 block mb-1">名稱</label>
     <input type="text" v-model="investmentForm.name" placeholder="例如：台積電、元大台灣50" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
   </div>
-  <div class="grid grid-cols-2 gap-2">
-    <div>
-      <label class="text-[10px] text-gray-400 block mb-1">目前持有單位/股數</label>
-      <input type="number" v-model.number="investmentForm.shares" placeholder="0" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
-    </div>
-    <div>
-         <label class="text-[10px] text-gray-400 block mb-1">平均成本價</label>
-      <input type="number" v-model.number="investmentForm.avgPrice" placeholder="0" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
-    </div>
-</div>
   <div>
-    <label class="text-[10px] text-gray-400 block mb-1">買入日期（用於查詢當日價格）</label>
-    <div class="flex gap-2">
-      <input type="date" v-model="investmentForm.buyDate" class="flex-1 bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
-      <button v-if="investmentForm.type !== 'fund'" @click="fetchHistoricalPrice" type="button" class="px-3 rounded-xl bg-theme-green/10 text-theme-green text-[11px] font-bold whitespace-nowrap hover:bg-theme-green/20">帶入買入價</button>
-    </div>
+    <label class="text-[10px] text-gray-400 block mb-1">投入/持有成本</label>
+    <input type="number" v-model.number="investmentForm.cost" placeholder="0" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
   </div>
-  <div>
-    <label class="text-[10px] text-gray-400 block mb-1">目前最新現價</label>
-    <div class="flex gap-2">
-      <input type="number" v-model.number="investmentForm.currentPrice" placeholder="0" class="flex-1 bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
-      <button v-if="investmentForm.type !== 'fund'" @click="fetchCurrentPrice" type="button" class="px-3 rounded-xl bg-theme-green/10 text-theme-green text-[11px] font-bold whitespace-nowrap hover:bg-theme-green/20">帶入現價</button>
-    </div>
- </div>
   <!-- 🔥 定期定額設定區塊 -->
   <div class="border-t border-gray-100 pt-3 space-y-3">
     <label class="flex items-center gap-2 text-xs font-bold text-theme-green cursor-pointer">
@@ -1801,7 +1747,7 @@ color: #111111 !important;
           <option v-for="m in payMethods" :key="m" :value="m">{{ m }}</option>
         </select>
       </div>
-      <p class="text-[9px] text-gray-400 mt-1 leading-relaxed">每月到期將從帳戶扣款，並依「金額 ÷ 現價」自動買入單位數且重新攤平計算均價。</p>
+      <p class="text-[9px] text-gray-400 mt-1 leading-relaxed">每月到期將從帳戶扣款，並自動加到「投入/持有成本」。</p>
     </div>
   </div>
    <!-- 關聯財務目標 -->
@@ -1816,7 +1762,7 @@ color: #111111 !important;
       </option>
     </select>
     <p v-if="investmentForm.linkedGoalId && investmentForm.autoInvest && investmentForm.autoInvest.enabled"
-      class="text-[9px] text-theme-green mt-1.5">✓ 此標的市值將即時反映至財務目標進度</p>
+      class="text-[9px] text-theme-green mt-1.5">✓ 此標的投入/持有成本將即時反映至財務目標進度</p>
   </div>
   <div class="flex gap-2 pt-2">
     <button @click="isInvestmentModalOpen = false" class="flex-1 py-2.5 bg-gray-100 text-gray-500 hover:bg-gray-200 text-xs font-medium rounded-xl">取消</button>
@@ -1836,8 +1782,8 @@ color: #111111 !important;
       <button @click="investFlowForm.type = 'invest_expense'" :class="investFlowForm.type === 'invest_expense' ? 'bg-[#b94a48] text-white font-bold' : 'bg-gray-100 text-gray-500'" class="flex-1 py-1.5 text-xs rounded-lg transition-all">投資費用</button>
     </div>
     <div>
-      <label class="text-[10px] text-gray-400 block mb-1">標的代號（選填）</label>
-      <input type="text" v-model="investFlowForm.symbol" placeholder="如：2330、0050" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+      <label class="text-[10px] text-gray-400 block mb-1">標的名稱（選填）</label>
+      <input type="text" v-model="investFlowForm.symbol" placeholder="如：基金六檔、台積電" class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
     </div>
     <div>
       <label class="text-[10px] text-gray-400 block mb-1">項目名稱</label>
@@ -1863,47 +1809,43 @@ color: #111111 !important;
 <div v-if="isSellModalOpen" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
   <div class="bg-white rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-xl" :class="{'border-2 border-[#111111]': isDoodleMode}">
     <div class="flex justify-between items-center">
-      <h3 class="text-sm font-bold text-gray-700">賣出 {{ sellTargetStock?.symbol }}</h3>
+      <h3 class="text-sm font-bold text-gray-700">賣出 {{ sellTargetStock?.name }}</h3>
       <button @click="isSellModalOpen = false" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-4 h-4"></i></button>
     </div>
-    <p class="text-[10px] text-gray-400">持有 {{ sellTargetStock?.shares }} 股 · 均價 ${{ sellTargetStock?.avgPrice }}</p>
-    <div class="grid grid-cols-3 gap-2">
-  <div>
-    <label class="text-[10px] text-gray-400 block mb-1">賣出股數</label>
-    <input type="number" v-model.number="sellForm.shares" :max="sellTargetStock?.shares" min="0"
-      class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
-  </div>
-  <div>
-    <label class="text-[10px] text-gray-400 block mb-1">成本（每股）</label>
-    <input type="number" v-model.number="sellForm.cost" min="0"
-      class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
-  </div>
-  <div>
-    <label class="text-[10px] text-gray-400 block mb-1">賣出價格</label>
-    <input type="number" v-model.number="sellForm.price" min="0"
-      class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
-  </div>
-</div>
+    <p class="text-[10px] text-gray-400">持有成本 NT$ {{ formatNumber(Math.round(sellTargetStock?.cost || 0)) }}</p>
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10px] text-gray-400 block mb-1">買進成本</label>
+        <input type="number" v-model.number="sellForm.cost" :max="sellTargetStock?.cost" min="0"
+          class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+      </div>
+      <div>
+        <label class="text-[10px] text-gray-400 block mb-1">賣出價格</label>
+        <input type="number" v-model.number="sellForm.price" min="0"
+          class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
+      </div>
+    </div>
+    <p class="text-[10px] text-gray-400 leading-relaxed">金額皆填「總額」。只賣一部分時，買進成本填賣出那部分的成本即可。</p>
     <div>
       <label class="text-[10px] text-gray-400 block mb-1">賣出日期</label>
       <input type="date" v-model="sellForm.date"
         class="w-full bg-theme-bg border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:border-theme-green" :class="['doodle-input']">
     </div>
     <!-- 預估損益 -->
-    <div v-if="sellForm.shares && sellForm.price && sellTargetStock" class="bg-[#f8f6f2] rounded-xl p-3 text-[11px] space-y-1.5">
+    <div v-if="sellForm.cost && sellForm.price && sellTargetStock" class="bg-[#f8f6f2] rounded-xl p-3 text-[11px] space-y-1.5">
       <div class="flex justify-between">
-        <span class="text-gray-400">賣出收入</span>
-        <span class="font-medium">${{ formatNumber(Math.round(sellForm.shares * sellForm.price)) }}</span>
+        <span class="text-gray-400">賣出價格</span>
+        <span class="font-medium">${{ formatNumber(Math.round(sellForm.price)) }}</span>
       </div>
       <div class="flex justify-between">
-        <span class="text-gray-400">持倉成本</span>
-       <span class="font-medium">${{ formatNumber(Math.round(sellForm.shares * (sellForm.cost || 0))) }}</span>
+        <span class="text-gray-400">買進成本</span>
+        <span class="font-medium">${{ formatNumber(Math.round(sellForm.cost || 0)) }}</span>
       </div>
       <div class="flex justify-between border-t border-[#e8e4dc] pt-1.5">
         <span class="font-bold">預計損益</span>
-        <span class="font-bold" :class="(sellForm.price - (sellForm.cost || 0)) * sellForm.shares >= 0 ? 'text-[#b94a48]' : 'text-emerald-600'">
-  {{ (sellForm.price - (sellForm.cost || 0)) * sellForm.shares >= 0 ? '+' : '' }}${{ formatNumber(Math.round((sellForm.price - (sellForm.cost || 0)) * sellForm.shares)) }}
-</span>
+        <span class="font-bold" :class="sellForm.price - (sellForm.cost || 0) >= 0 ? 'text-[#b94a48]' : 'text-emerald-600'">
+          {{ sellForm.price - (sellForm.cost || 0) >= 0 ? '+' : '' }}${{ formatNumber(Math.round(sellForm.price - (sellForm.cost || 0))) }}
+        </span>
       </div>
     </div>
     <div class="flex gap-2 pt-2">
@@ -4045,24 +3987,22 @@ const isGoalsCollapsed = ref(false);
       { id: 2, symbol: '2330', name: '台積電', shares: 500, avgPrice: 850, currentPrice: 920 }
     ]);
 
-    // 1. 篩選邏輯：增加基金
+    // 1. 篩選邏輯：全部／股票／基金
 const filteredUserStocks = computed(() => {
   const list = evaluatedUserStocks.value;
-  if (invMarket.value === 'all') return list;
   if (invMarket.value === 'fund') return list.filter(s => s.type === 'fund');
-  if (invMarket.value === 'tw') return list.filter(s => s.type !== 'fund' && !isNaN(s.symbol));
-  if (invMarket.value === 'us') return list.filter(s => s.type !== 'fund' && isNaN(s.symbol));
+  if (invMarket.value === 'stock') return list.filter(s => s.type !== 'fund');
   return list;
 });
-    // 計算每檔標的的市值與總損益
+    // 投入/持有成本：優先用 totalInvested；舊資料沒有時，退回「股數 × 均價」
+    function stockCost(s) {
+      return Number(s.totalInvested) > 0 ? Number(s.totalInvested) : (Number(s.shares) || 0) * (Number(s.avgPrice) || 0);
+    }
+    // 計算每檔標的的投入/持有成本（不再追蹤股數與現價：市值 = 成本，未實現損益固定為 0）
    const evaluatedUserStocks = computed(() => {
   return userStocks.value.map(s => {
-    const marketValue = s.shares * s.currentPrice;
-       const cost = Number(s.totalInvested) > 0
-      ? Number(s.totalInvested)
-      : Number(s.shares) * Number(s.avgPrice);
-    const totalPL = marketValue - cost;
-    return { ...s, marketValue, cost, totalPL };
+    const cost = stockCost(s);
+    return { ...s, marketValue: cost, cost, totalPL: 0 };
   });
 });
 // 交易紀錄：篩選出所有「理財」類（定期定額自動扣款）產生的支出紀錄，依日期新到舊排序
@@ -4080,12 +4020,12 @@ const rankedInvestmentPL = computed(() => {
 const autoInvestList = computed(() => {
   return userStocks.value.filter(s => s.autoInvest && s.autoInvest.enabled);
 });
-    // 投資總市值連動計算
+    // 投入/持有總成本（沿用舊名稱 totalInvestmentMarketValue）
     const totalInvestmentMarketValue = computed(() => {
       return evaluatedUserStocks.value.reduce((sum, s) => sum + s.marketValue, 0);
     });
 
-    // 總未實現損益連動計算
+    // 未實現損益（已不再追蹤現價，固定為 0；沿用舊名稱）
     const totalInvestmentPL = computed(() => {
       return evaluatedUserStocks.value.reduce((sum, s) => sum + s.totalPL, 0);
     });
@@ -4101,93 +4041,12 @@ const autoInvestMonthlyTotal = computed(() => {
     // 彈窗控制
     const isInvestmentModalOpen = ref(false);
     const editingInvestmentId = ref(null);
-    const investmentForm = ref({ symbol: '', name: '', shares: 0, avgPrice: 0, currentPrice: 0 });
-// 💡 自動查價：因為證交所與 Yahoo Finance 都不開放網頁前端直接跨網域讀取資料，
-// 這裡透過公開的 CORS 代理服務轉發請求。代理是免費第三方服務，穩定度無法 100% 保證，
-// 失敗時會提示改為手動輸入，不會讓欄位留下錯誤資料。
-const CORS_PROXY = 'https://api.allorigins.win/raw?url=';
-const guessMarketType = (symbol) => (/^\d+$/.test(symbol) ? 'tw' : 'us');
-
-const fetchCurrentPrice = async () => {
-  const symbol = (investmentForm.value.symbol || '').trim();
-  if (!symbol) { showToast('請先輸入標的代號'); return; }
-  showToast('查詢即時價格中...');
-  try {
-    const market = guessMarketType(symbol);
-    let price = null;
-    if (market === 'tw') {
-      const target = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_${symbol}.tw&json=1&delay=0`;
-      const res = await fetch(CORS_PROXY + encodeURIComponent(target));
-      const data = await res.json();
-      const info = data.msgArray && data.msgArray[0];
-      if (info) {
-        const z = parseFloat(info.z);
-        price = !isNaN(z) ? z : parseFloat(info.y);
-      }
-    } else {
-      const target = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}`;
-      const res = await fetch(CORS_PROXY + encodeURIComponent(target));
-      const data = await res.json();
-      price = data.chart.result[0].meta.regularMarketPrice;
-    }
-    if (price && !isNaN(price)) {
-      investmentForm.value.currentPrice = Math.round(price * 100) / 100;
-      showToast(`已帶入現價：${price}`);
-    } else {
-      showToast('查無現價資料，可能是上櫃股票或代號有誤，請手動輸入');
-    }
-  } catch (err) {
-    showToast('自動查價失敗（代理服務忙線或無回應），請手動輸入');
-  }
-};
-
-const fetchHistoricalPrice = async () => {
-  const symbol = (investmentForm.value.symbol || '').trim();
-  const buyDate = investmentForm.value.buyDate;
-  if (!symbol || !buyDate) { showToast('請先輸入標的代號與買入日期'); return; }
-  showToast('查詢買入當日價格中...');
-  try {
-    const market = guessMarketType(symbol);
-    let price = null;
-    if (market === 'tw') {
-      const [y, m, d] = buyDate.split('-');
-      const target = `https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date=${y}${m}01&stockNo=${symbol}`;
-      const res = await fetch(CORS_PROXY + encodeURIComponent(target));
-      const data = await res.json();
-      const rocDate = `${Number(y) - 1911}/${m}/${d}`;
-      const row = (data.data || []).find(r => r[0] === rocDate);
-      if (row) price = parseFloat(String(row[6]).replace(/,/g, ''));
-    } else {
-      const target = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?range=1y&interval=1d`;
-      const res = await fetch(CORS_PROXY + encodeURIComponent(target));
-      const data = await res.json();
-      const result = data.chart.result[0];
-      const closes = result.indicators.quote[0].close;
-      let bestIdx = -1, bestDiff = Infinity;
-      result.timestamp.forEach((ts, i) => {
-        const dayStr = new Date(ts * 1000).toISOString().split('T')[0];
-        const diff = Math.abs(new Date(dayStr) - new Date(buyDate));
-        if (closes[i] != null && diff < bestDiff) { bestDiff = diff; bestIdx = i; }
-      });
-      if (bestIdx >= 0) price = closes[bestIdx];
-    }
-    if (price && !isNaN(price)) {
-      investmentForm.value.avgPrice = Math.round(price * 100) / 100;
-      showToast(`已帶入 ${buyDate} 當日價格：${price}`);
-    } else {
-      showToast('查無當日價格（可能是非交易日或上櫃股票），請手動輸入');
-    }
-  } catch (err) {
-    showToast('自動查價失敗（代理服務忙線或無回應），請手動輸入');
-  }
-};
-
-    // 2. 開啟新增彈窗 (加入預設欄位)
+    const investmentForm = ref({ name: '', type: 'stock', cost: null });
+    // 2. 開啟新增彈窗
 const openAddInvestmentModal = () => {
   editingInvestmentId.value = null;
-      investmentForm.value = { 
-    symbol: '', name: '', type: 'stock', shares: 0, avgPrice: 0, currentPrice: 0,
-    buyDate: new Date().toISOString().split('T')[0],
+  investmentForm.value = {
+    isEdit: false, name: '', type: 'stock', cost: null,
     linkedGoalId: null,
     autoInvest: { enabled: false, amount: null, day: 1, payMethod: payMethods.value[0] || '現金', lastGenerated: '' }
   };
@@ -4198,10 +4057,11 @@ const openAddInvestmentModal = () => {
 // 3. 開啟編輯彈窗 (帶入歷史資料)
 const openEditInvestmentModal = (stock) => {
   editingInvestmentId.value = stock.id;
-       investmentForm.value = { 
-    ...stock, 
+  investmentForm.value = {
+    isEdit: true,
+    name: stock.name || '',
     type: stock.type || 'stock',
-    buyDate: stock.buyDate || new Date().toISOString().split('T')[0],
+    cost: Math.round(stockCost(stock) * 100) / 100,
     linkedGoalId: stock.linkedGoalId || null,
     autoInvest: stock.autoInvest ? { ...stock.autoInvest } : { enabled: false, amount: null, day: 1, payMethod: payMethods.value[0] || '現金', lastGenerated: '' }
   };
@@ -4209,28 +4069,31 @@ const openEditInvestmentModal = (stock) => {
   nextTick(() => lucide.createIcons());
 };
 
-// 4. 儲存投資標的
+// 4. 儲存投資標的（只記「投入/持有成本」，不再記股數、均價、現價）
 const saveInvestmentStock = () => {
-  const { symbol, name, type, shares, avgPrice, currentPrice, autoInvest } = investmentForm.value;
-  if (!symbol || !name) { showToast('請填寫代號與名稱'); return; }
+  const { name, type, cost, autoInvest } = investmentForm.value;
+  const n = String(name || '').trim();
+  const c = Number(cost) || 0;
+  if (!n) { showToast('請填寫名稱'); return; }
+  if (c < 0) { showToast('投入/持有成本不可為負數'); return; }
+  if (autoInvest.enabled && !(Number(autoInvest.amount) > 0)) { showToast('請填寫每月扣款金額'); return; }
+  // 舊程式的其他地方還會讀股數／均價／現價，統一記成「1 單位 = $1」，兩邊才會一致
+  const money = { totalInvested: c, shares: c, avgPrice: 1, currentPrice: 1 };
+  const linkedGoalId = investmentForm.value.linkedGoalId || null;
 
   if (editingInvestmentId.value) {
     const idx = userStocks.value.findIndex(s => s.id === editingInvestmentId.value);
     if (idx !== -1) {
-                 userStocks.value[idx] = { 
-        ...userStocks.value[idx], symbol, name, type, 
-        shares: Number(shares), avgPrice: Number(avgPrice), currentPrice: Number(currentPrice),
-        linkedGoalId: investmentForm.value.linkedGoalId || null,
-        autoInvest: { ...autoInvest, amount: Number(autoInvest.amount) }
+      userStocks.value[idx] = {
+        ...userStocks.value[idx], name: n, type, ...money, linkedGoalId,
+        autoInvest: { ...autoInvest, amount: Number(autoInvest.amount) || 0 }
       };
     }
     showToast('已更新投資標的');
   } else {
-            userStocks.value.push({
-      id: Date.now(), symbol, name, type,
-      shares: Number(shares), avgPrice: Number(avgPrice), currentPrice: Number(currentPrice),
-      linkedGoalId: investmentForm.value.linkedGoalId || null,
-      autoInvest: { ...autoInvest, amount: Number(autoInvest.amount), lastGenerated: '' }
+    userStocks.value.push({
+      id: Date.now(), symbol: '', name: n, type, ...money, linkedGoalId,
+      autoInvest: { ...autoInvest, amount: Number(autoInvest.amount) || 0, lastGenerated: '' }
     });
     showToast('已新增投資標的');
   }
@@ -4250,7 +4113,7 @@ const saveInvestmentStock = () => {
 const soldRecords = ref([]);
 const isSellModalOpen = ref(false);
 const sellTargetStock = ref(null);
-const sellForm = ref({ shares: 0, price: 0, cost: 0, date: new Date().toISOString().split('T')[0] });
+const sellForm = ref({ cost: 0, price: 0, date: new Date().toISOString().split('T')[0] });
 // ══ 財務目標核心 ══
 const financialGoals = ref([]);
 const isGoalModalOpen = ref(false);
@@ -4332,55 +4195,47 @@ const addGoalAmount = (goalId) => {
 };
 
 const openSellModal = (stock) => {
-  sellTargetStock.value = { ...stock };
-  sellForm.value = {
-  shares: stock.shares,
-  price: stock.currentPrice || 0,
-  cost: stock.avgPrice || 0,
-  date: new Date().toISOString().split('T')[0]
-};
+  const cost = Math.round(stockCost(stock) * 100) / 100;
+  sellTargetStock.value = { ...stock, cost };
+  sellForm.value = { cost: cost, price: null, date: new Date().toISOString().split('T')[0] };
   isSellModalOpen.value = true;
   nextTick(() => lucide.createIcons());
 };
 
+// 賣出：買進成本＝賣出的那部分當初投入的金額；賣出價格＝賣出拿回的金額（皆為總額）
 const confirmSell = () => {
   const stock = sellTargetStock.value;
-  const sellShares = Number(sellForm.value.shares);
+  if (!stock) return;
+  const holdCost = Number(stock.cost) || 0;
+  const buyCost = Number(sellForm.value.cost);
   const sellPrice = Number(sellForm.value.price);
-  if (!sellShares || sellShares <= 0 || sellShares > stock.shares) {
-    showToast('賣出股數不可超過持有量'); return;
-  }
-  if (!sellPrice || sellPrice <= 0) {
-    showToast('請輸入有效賣出價格'); return;
-  }
-  const sellCost = Number(sellForm.value.cost) || Number(stock.avgPrice) || 0;
-const realizedPL = (sellPrice - sellCost) * sellShares;
+  if (!(buyCost > 0)) { showToast('請輸入買進成本'); return; }
+  if (buyCost > holdCost + 0.01) { showToast('買進成本不可超過持有成本'); return; }
+  if (!(sellPrice > 0)) { showToast('請輸入有效賣出價格'); return; }
+  const realizedPL = Math.round((sellPrice - buyCost) * 100) / 100;
 
-soldRecords.value.unshift({
-  id: Date.now(),
-  symbol: stock.symbol,
-  name: stock.name,
-  sellDate: sellForm.value.date,
-  sellShares,
-  sellPrice,
-  avgCost: sellCost,
-  saleProceeds: sellPrice * sellShares,
-  cost: sellCost * sellShares,
-  realizedPL
-});
+  soldRecords.value.unshift({
+    id: Date.now(),
+    name: stock.name,
+    sellDate: sellForm.value.date,
+    cost: buyCost,
+    saleProceeds: sellPrice,
+    realizedPL
+  });
 
   const idx = userStocks.value.findIndex(s => s.id === stock.id);
   if (idx !== -1) {
-    if (sellShares >= userStocks.value[idx].shares) {
-      userStocks.value.splice(idx, 1);
+    const remain = Math.round((holdCost - buyCost) * 100) / 100;
+    if (remain <= 0.01) {
+      userStocks.value.splice(idx, 1);   // 全部賣完 → 移除標的
     } else {
-      userStocks.value[idx] = { ...userStocks.value[idx], shares: userStocks.value[idx].shares - sellShares };
+      userStocks.value[idx] = { ...userStocks.value[idx], totalInvested: remain, shares: remain, avgPrice: 1, currentPrice: 1 };
     }
   }
 
   saveToStorage();
   isSellModalOpen.value = false;
-  showToast(`已記錄賣出 ${stock.symbol}，損益 ${realizedPL >= 0 ? '+' : ''}$${formatNumber(Math.round(realizedPL))}`);
+  showToast(`已記錄賣出 ${stock.name}，損益 ${realizedPL >= 0 ? '+' : ''}$${formatNumber(Math.round(realizedPL))}`);
   nextTick(() => lucide.createIcons());
 };
 
@@ -4436,19 +4291,16 @@ const saveInvestFlow = () => {
   showToast(`已新增投資${type === 'invest_income' ? '收入' : '費用'}紀錄`);
   nextTick(() => lucide.createIcons());
 };
-    const refreshAllStockPrices = () => {
-      userStocks.value.forEach(s => {
-        const randomChange = (Math.random() * 0.04 - 0.02);
-        s.currentPrice = Math.round(s.currentPrice * (1 + randomChange));
-      });
-      saveToStorage();
-      showToast('已成功同步最新市場股價行情！');
-      nextTick(() => lucide.createIcons());
-    };
-
     const handleInvFeature = (mode) => {
   invViewMode.value = mode;
 };
+
+    // 舊版的查價／更新股價功能已移除。下面三個空函式只是讓最下面 return 清單裡的舊名稱不會出錯
+    // （return 清單裡的 fetchCurrentPrice、fetchHistoricalPrice、refreshAllStockPrices 刪掉後，這三行也可以刪）
+    const fetchCurrentPrice = () => {};
+    const fetchHistoricalPrice = () => {};
+    const refreshAllStockPrices = () => {};
+
 
     // 新增：將常用支出一鍵點擊帶入彈窗
     const applyQuickItemToModal = (qi) => {

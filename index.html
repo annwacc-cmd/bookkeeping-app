@@ -1439,8 +1439,13 @@ color: #111111 !important;
   </p>
   <p v-if="stock.autoInvest && stock.autoInvest.enabled" class="text-[9px] text-theme-green-dark flex items-center gap-1 mt-0.5">
     每月{{ stock.autoInvest.day }}日扣${{ formatNumber(stock.autoInvest.amount) }}
-    <span v-if="stock.autoInvest.lastGenerated === (currentYear + '-' + currentMonth)" class="text-gray-400">（本月已扣）</span>
+    <span v-if="stock.autoInvest.startMonth && (currentYear + '-' + currentMonth) < stock.autoInvest.startMonth" class="text-gray-400">（尚未開始）</span>
+    <span v-else-if="stock.autoInvest.endMonth && (currentYear + '-' + currentMonth) > stock.autoInvest.endMonth" class="text-gray-400">（已結束）</span>
+    <span v-else-if="stock.autoInvest.lastGenerated === (currentYear + '-' + currentMonth)" class="text-gray-400">（本月已扣）</span>
     <button v-else @click="executeAutoInvestNow(stock)" class="text-theme-green underline hover:text-theme-green-dark">立即扣款</button>
+  </p>
+  <p v-if="stock.autoInvest && stock.autoInvest.enabled && (stock.autoInvest.startMonth || stock.autoInvest.endMonth)" class="text-[9px] text-gray-400 mt-0.5">
+    {{ stock.autoInvest.startMonth || '不限' }} ～ {{ stock.autoInvest.endMonth || '無期限' }}
   </p>
 </div>
 <!-- 投入/持有成本 -->
@@ -1556,7 +1561,12 @@ color: #111111 !important;
           <label class="text-[10px] text-gray-400 w-14 shrink-0">📅 定期</label>
           <div v-if="stock.autoInvest && stock.autoInvest.enabled" class="flex items-center gap-2 flex-1 flex-wrap">
             <span class="text-[10px] text-theme-green-dark">每月{{ stock.autoInvest.day }}日 · ${{ formatNumber(stock.autoInvest.amount) }} · {{ stock.autoInvest.payMethod }}</span>
-            <span v-if="stock.autoInvest.lastGenerated === (currentYear + '-' + currentMonth)"
+            <span v-if="stock.autoInvest.startMonth || stock.autoInvest.endMonth" class="text-[9px] text-gray-400">{{ stock.autoInvest.startMonth || '不限' }} ～ {{ stock.autoInvest.endMonth || '無期限' }}</span>
+            <span v-if="stock.autoInvest.startMonth && (currentYear + '-' + currentMonth) < stock.autoInvest.startMonth"
+              class="text-[9px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-full">尚未開始</span>
+            <span v-else-if="stock.autoInvest.endMonth && (currentYear + '-' + currentMonth) > stock.autoInvest.endMonth"
+              class="text-[9px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-full">已結束</span>
+            <span v-else-if="stock.autoInvest.lastGenerated === (currentYear + '-' + currentMonth)"
               class="text-[9px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-full">本月已扣</span>
             <button v-else @click="executeAutoInvestNow(stock)" class="text-[9px] text-theme-green underline hover:text-theme-green-dark">立即扣款</button>
           </div>
@@ -1741,13 +1751,23 @@ color: #111111 !important;
           <input type="number" min="1" max="31" v-model.number="investmentForm.autoInvest.day" placeholder="如: 5" class="w-full bg-white border border-gray-200 rounded-lg p-2 text-xs outline-none focus:border-theme-green">
         </div>
       </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="min-w-0">
+          <label class="text-[10px] text-gray-400 block mb-1">開始年月</label>
+          <input type="month" v-model="investmentForm.autoInvest.startMonth" class="w-full min-w-0 bg-white border border-gray-200 rounded-lg p-2 text-xs outline-none focus:border-theme-green">
+        </div>
+        <div class="min-w-0">
+          <label class="text-[10px] text-gray-400 block mb-1">結束年月（選填）</label>
+          <input type="month" v-model="investmentForm.autoInvest.endMonth" class="w-full min-w-0 bg-white border border-gray-200 rounded-lg p-2 text-xs outline-none focus:border-theme-green">
+        </div>
+      </div>
       <div>
         <label class="text-[10px] text-gray-400 block mb-1">扣款資產帳戶</label>
         <select v-model="investmentForm.autoInvest.payMethod" class="w-full bg-white border border-gray-200 rounded-lg p-2 text-xs text-gray-700 outline-none">
           <option v-for="m in payMethods" :key="m" :value="m">{{ m }}</option>
         </select>
       </div>
-      <p class="text-[9px] text-gray-400 mt-1 leading-relaxed">每月到期將從帳戶扣款，並自動加到「投入/持有成本」。</p>
+      <p class="text-[9px] text-gray-400 mt-1 leading-relaxed">每月到期將從帳戶扣款，並自動加到「投入/持有成本」。只在開始～結束年月之間扣款（結束年月留空＝無期限），不會補扣過去的月份。</p>
     </div>
   </div>
    <!-- 關聯財務目標 -->
@@ -3076,6 +3096,8 @@ const checkAndGenerateAutoInvestments = () => {
   let count = 0;
 
   userStocks.value.forEach(stock => {
+      if (stock.autoInvest.startMonth && currentYM < stock.autoInvest.startMonth) return; // 還沒到開始年月 → 不扣
+      if (stock.autoInvest.endMonth && currentYM > stock.autoInvest.endMonth) return;     // 已超過結束年月 → 不扣
     if (stock.autoInvest && stock.autoInvest.enabled) {
       if (stock.autoInvest.lastGenerated !== currentYM && todayDay >= stock.autoInvest.day) {
         const amount = Number(stock.autoInvest.amount);
@@ -3977,7 +3999,7 @@ startDeferred();
       invDateObj.value = d;
     };
     
-    const invMarket = ref('all');
+      const invMarket = ref('all');
     const invViewMode = ref('overview');
 const isInvTargetsCollapsed = ref(false);
 const isGoalsCollapsed = ref(false);
@@ -4029,12 +4051,21 @@ const autoInvestList = computed(() => {
     const totalInvestmentPL = computed(() => {
       return evaluatedUserStocks.value.reduce((sum, s) => sum + s.totalPL, 0);
     });
+    // 定期定額：目前有效＝已啟用，而且這個月在「開始年月～結束年月」之間（沒填就不設限）
+    function thisYM() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+    function autoInvestActive(s) {
+      const ai = s.autoInvest, ym = thisYM();
+      return !!(ai && ai.enabled) && !(ai.startMonth && ym < ai.startMonth) && !(ai.endMonth && ym > ai.endMonth);
+    }
 const autoInvestStockCount = computed(() => {
-  return userStocks.value.filter(s => s.autoInvest && s.autoInvest.enabled).length;
+  return userStocks.value.filter(autoInvestActive).length;
 });
 const autoInvestMonthlyTotal = computed(() => {
   return userStocks.value
-    .filter(s => s.autoInvest && s.autoInvest.enabled)
+    .filter(autoInvestActive)
     .reduce((sum, s) => sum + Number(s.autoInvest.amount || 0), 0);
 });
 
@@ -4048,7 +4079,7 @@ const openAddInvestmentModal = () => {
   investmentForm.value = {
     isEdit: false, name: '', type: 'stock', cost: null,
     linkedGoalId: null,
-    autoInvest: { enabled: false, amount: null, day: 1, payMethod: payMethods.value[0] || '現金', lastGenerated: '' }
+    autoInvest: { enabled: false, amount: null, day: 1, payMethod: payMethods.value[0] || '現金', lastGenerated: '', startMonth: thisYM(), endMonth: '' }
   };
   isInvestmentModalOpen.value = true;
   nextTick(() => lucide.createIcons());
@@ -4063,7 +4094,9 @@ const openEditInvestmentModal = (stock) => {
     type: stock.type || 'stock',
     cost: Math.round(stockCost(stock) * 100) / 100,
     linkedGoalId: stock.linkedGoalId || null,
-    autoInvest: stock.autoInvest ? { ...stock.autoInvest } : { enabled: false, amount: null, day: 1, payMethod: payMethods.value[0] || '現金', lastGenerated: '' }
+    autoInvest: { enabled: false, amount: null, day: 1, payMethod: payMethods.value[0] || '現金', lastGenerated: '',
+                  startMonth: (stock.autoInvest && stock.autoInvest.enabled) ? '' : thisYM(), endMonth: '',
+                  ...(stock.autoInvest || {}) }
   };
   isInvestmentModalOpen.value = true;
   nextTick(() => lucide.createIcons());
@@ -4077,6 +4110,7 @@ const saveInvestmentStock = () => {
   if (!n) { showToast('請填寫名稱'); return; }
   if (c < 0) { showToast('投入/持有成本不可為負數'); return; }
   if (autoInvest.enabled && !(Number(autoInvest.amount) > 0)) { showToast('請填寫每月扣款金額'); return; }
+  if (autoInvest.enabled && autoInvest.startMonth && autoInvest.endMonth && autoInvest.endMonth < autoInvest.startMonth) { showToast('結束年月不可早於開始年月'); return; }
   // 舊程式的其他地方還會讀股數／均價／現價，統一記成「1 單位 = $1」，兩邊才會一致
   const money = { totalInvested: c, shares: c, avgPrice: 1, currentPrice: 1 };
   const linkedGoalId = investmentForm.value.linkedGoalId || null;
@@ -4086,14 +4120,14 @@ const saveInvestmentStock = () => {
     if (idx !== -1) {
       userStocks.value[idx] = {
         ...userStocks.value[idx], name: n, type, ...money, linkedGoalId,
-        autoInvest: { ...autoInvest, amount: Number(autoInvest.amount) || 0 }
+        autoInvest: { ...autoInvest, amount: Number(autoInvest.amount) || 0, startMonth: autoInvest.startMonth || '', endMonth: autoInvest.endMonth || '' }
       };
     }
     showToast('已更新投資標的');
   } else {
     userStocks.value.push({
       id: Date.now(), symbol: '', name: n, type, ...money, linkedGoalId,
-      autoInvest: { ...autoInvest, amount: Number(autoInvest.amount) || 0, lastGenerated: '' }
+      autoInvest: { ...autoInvest, amount: Number(autoInvest.amount) || 0, startMonth: autoInvest.startMonth || '', endMonth: autoInvest.endMonth || '', lastGenerated: '' }
     });
     showToast('已新增投資標的');
   }
